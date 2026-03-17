@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/docs/">
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Atc.AutoFormatter/Atc.AutoFormatter.csproj" />
+    <Project Path="src/Atc.AutoFormatter.CLI/Atc.AutoFormatter.CLI.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Atc.AutoFormatter.Tests/Atc.AutoFormatter.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -14,7 +14,7 @@ public sealed class TrailingNewLineFormatter : IFileFormatter
         supportedExtensions = options.TrailingNewLineExtensions;
     }
 
-    public string Name => "fix-trailing-newline";
+    public string Name => "format-trailing-newline";
 
     public bool CanProcess(string fileExtension)
         => supportedExtensions.Contains(fileExtension, StringComparer.OrdinalIgnoreCase);

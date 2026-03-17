@@ -13,7 +13,7 @@ public sealed class XamlStylingFormatter : IFileFormatter
         supportedExtensions = options.XamlStylingExtensions;
     }
 
-    public string Name => "fix-xaml-styling";
+    public string Name => "format-xaml-styling";
 
     public bool CanProcess(string fileExtension)
         => supportedExtensions.Contains(fileExtension, StringComparer.OrdinalIgnoreCase);

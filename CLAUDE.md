@@ -28,11 +28,13 @@ dotnet clean -c Release && dotnet nuget locals all --clear
 
 ## Project Structure
 
-The solution contains three projects:
+The solution contains the following projects:
 
 - **Atc.AutoFormatter** - Core library with formatting logic and engine
 - **Atc.AutoFormatter.CLI** - CLI tool published as `atc-auto-formatter` .NET global tool
-- **Atc.AutoFormatter.Tests** - Unit tests using xUnit v3, FluentAssertions, AutoFixture, NSubstitute
+- **Atc.XamlToolkit.XamlStyler** - XAML styling engine with hand-written markup extension parser (no Irony dependency), attribute reordering, indentation, and element formatting
+- **Atc.AutoFormatter.Tests** - Unit tests for the core formatting library
+- **Atc.XamlToolkit.XamlStyler.Tests** - Unit tests for the XAML styling engine
 
 All projects target .NET 10.
 
@@ -49,9 +51,17 @@ The main engine (`FormatterEngine.cs`) orchestrates file formatting:
 
 Each formatter implements `IFileFormatter`:
 - `TrailingNewLineFormatter` - Removes trailing newline characters (fixes SA1518)
-- `XamlStylingFormatter` - Applies XAML styling fixes (TODO)
+- `XamlStylingFormatter` - Applies XAML styling to `.xaml`/`.axaml` files; delegates to `XamlStylerService` from `Atc.XamlToolkit.XamlStyler`
 
 `FileFormatterFactory` maps file extensions to the appropriate set of formatters.
+
+### XamlStylerService
+
+The `XamlStylerService` (in `Atc.XamlToolkit.XamlStyler`) is the XAML formatting engine:
+- Uses a hand-written markup extension parser (no Irony grammar dependency)
+- Supports attribute reordering, indentation normalization, and element formatting
+- Discovers `Settings.XamlStyler` config files by walking up the directory tree from the formatted file
+- Falls back to sensible defaults when no config is found
 
 ### Extension-to-Formatter Mapping
 

@@ -16,4 +16,8 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Atc.XamlToolkit.XamlStyler" Version="3.0.18" />
+  </ItemGroup>
+
 </Project>

@@ -6,11 +6,15 @@ namespace Atc.AutoFormatter.Formatters;
 public sealed class XamlStylingFormatter : IFileFormatter
 {
     private readonly IReadOnlyList<string> supportedExtensions;
+    private readonly string? configPath;
+    private readonly bool forceUtf8Bom;
 
     public XamlStylingFormatter(FormatterOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         supportedExtensions = options.XamlStylingExtensions;
+        configPath = options.XamlStylerConfigPath;
+        forceUtf8Bom = options.ForceUtf8Bom;
     }
 
     public string Name => "format-xaml-styling";
@@ -22,7 +26,12 @@ public sealed class XamlStylingFormatter : IFileFormatter
     {
         ArgumentException.ThrowIfNullOrEmpty(filePath);
 
-        // TODO: Implement XAML styling logic
-        return false;
+        var effectiveConfigPath = configPath ?? XamlStylerOptions.FindConfigFile(filePath);
+        var stylerOptions = effectiveConfigPath is not null
+            ? new XamlStylerOptions(effectiveConfigPath)
+            : new XamlStylerOptions();
+
+        var service = new XamlStylerService(stylerOptions);
+        return service.StyleFile(filePath, forceUtf8Bom);
     }
 }

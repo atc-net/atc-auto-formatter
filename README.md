@@ -16,8 +16,8 @@ A cross-platform .NET library and CLI tool for automated code file formatting �
     - [🖥️ CLI Usage](#️-cli-usage)
     - [📚 Library Usage](#-library-usage)
   - [🔨 Formatters](#-formatters)
-    - [🔚 fix-trailing-newline](#-fix-trailing-newline)
-    - [🖌️ fix-xaml-styling](#️-fix-xaml-styling)
+    - [🔚 format-trailing-newline](#-format-trailing-newline)
+    - [🖌️ format-xaml-styling](#️-format-xaml-styling)
   - [📁 Supported File Types](#-supported-file-types)
   - [🚫 Excluded Directories](#-excluded-directories)
   - [⚙️ Configuration](#️-configuration)
@@ -27,7 +27,7 @@ A cross-platform .NET library and CLI tool for automated code file formatting �
 ## ✨ Features
 
 - ✅ **Trailing Newline Removal** — Fixes SA1518 violations by stripping trailing `\r\n` / `\n` from code files
-- ✅ **XAML Styling** — Applies consistent styling to `.xaml` and `.axaml` files *(coming soon)*
+- ✅ **XAML Styling** — Applies consistent styling to `.xaml` and `.axaml` files powered by [Atc.XamlToolkit.XamlStyler](https://github.com/atc-net/atc-xaml-toolkit)
 - ✅ **Recursive Directory Processing** — Walk entire project trees with smart directory exclusions
 - ✅ **Single File Mode** — Format a single file when you don't need the full sweep
 - ✅ **Cross-Platform CLI** — Global .NET tool installable via `dotnet tool install`
@@ -103,7 +103,7 @@ engine.Format(".");
 
 ## 🔨 Formatters
 
-### 🔚 fix-trailing-newline
+### 🔚 format-trailing-newline
 
 Removes trailing newline characters (`\r\n`, `\n`) from the end of files. This fixes **SA1518** StyleCop violations when `.editorconfig` has `insert_final_newline = false`.
 
@@ -114,26 +114,36 @@ Removes trailing newline characters (`\r\n`, `\n`) from the end of files. This f
 
 > ⚠️ Before running, confirm your `.editorconfig` has `insert_final_newline = false`. If set to `true`, removing trailing newlines may conflict with your editor configuration.
 
-### 🖌️ fix-xaml-styling
+📖 [Detailed documentation](docs/format-trailing-newline.md)
 
-Applies consistent XAML styling to `.xaml` and `.axaml` files.
+### 🖌️ format-xaml-styling
 
-> 🚧 *This formatter is under development.*
+Applies consistent XAML styling to `.xaml` and `.axaml` files using the [Atc.XamlToolkit.XamlStyler](https://github.com/atc-net/atc-xaml-toolkit) engine (maintained in the [atc-xaml-toolkit](https://github.com/atc-net/atc-xaml-toolkit) repository).
+
+**Key features:**
+- 🔀 **Attribute reordering** — Sorts attributes into a consistent, configurable order
+- 📐 **Indentation** — Normalizes indentation for elements and attributes
+- 🧩 **Element formatting** — Enforces line-break and self-closing rules
+- ⚙️ **Settings.XamlStyler** — Discovers and applies per-project config files automatically
+- 🚫 **Zero external dependencies** — Hand-written markup extension parser (no Irony)
+- 🔄 **Compatible** — Drop-in compatible with [Xavalon/XamlStyler](https://github.com/Xavalon/XamlStyler) config files and Visual Studio extension
+
+📖 [Detailed documentation](docs/format-xaml-styling.md)
 
 ## 📁 Supported File Types
 
 | Extension | Formatters Applied |
 |-----------|-------------------|
-| `.cs` | 🔚 fix-trailing-newline |
-| `.xaml` | 🔚 fix-trailing-newline, 🖌️ fix-xaml-styling |
-| `.axaml` | 🔚 fix-trailing-newline, 🖌️ fix-xaml-styling |
-| `.csproj` | 🔚 fix-trailing-newline |
-| `.props` | 🔚 fix-trailing-newline |
-| `.targets` | 🔚 fix-trailing-newline |
-| `.editorconfig` | 🔚 fix-trailing-newline |
-| `.slnx` | 🔚 fix-trailing-newline |
-| `.sln` | 🔚 fix-trailing-newline |
-| `.json` | 🔚 fix-trailing-newline |
+| `.cs` | 🔚 format-trailing-newline |
+| `.xaml` | 🔚 format-trailing-newline, 🖌️ format-xaml-styling |
+| `.axaml` | 🔚 format-trailing-newline, 🖌️ format-xaml-styling |
+| `.csproj` | 🔚 format-trailing-newline |
+| `.props` | 🔚 format-trailing-newline |
+| `.targets` | 🔚 format-trailing-newline |
+| `.editorconfig` | 🔚 format-trailing-newline |
+| `.slnx` | 🔚 format-trailing-newline |
+| `.sln` | 🔚 format-trailing-newline |
+| `.json` | 🔚 format-trailing-newline |
 
 ## 🚫 Excluded Directories
 
@@ -162,6 +172,29 @@ var options = new FormatterOptions
 var engine = new FormatterEngine(options);
 engine.Format(".");
 ```
+
+### 🔤 UTF-8 BOM Handling
+
+By default, `Atc.AutoFormatter` preserves the original BOM (Byte Order Mark) state of each file — if a file has a BOM it keeps it, if it doesn't it stays without one.
+
+The 3rd-party [XamlStyler](https://github.com/Xavalon/XamlStyler) Visual Studio extension unconditionally adds a UTF-8 BOM to every file it writes. This is a known upstream issue. When both tools are used on the same codebase (e.g. developers using XamlStyler on save in Visual Studio, while AI agents use `atc-auto-formatter`), the BOM difference causes ping-pong diffs on every commit.
+
+To avoid this during migration, set `ForceUtf8Bom = true`:
+
+```csharp
+var options = new FormatterOptions
+{
+    ForceUtf8Bom = true, // Match 3rd-party XamlStyler BOM behavior
+};
+```
+
+> ⚠️ `ForceUtf8Bom` defaults to `false` because preserving original BOM state is the correct behavior. We are waiting for the upstream XamlStyler to fix their BOM handling — once that is resolved, this option can be left at its default.
+
+### 🖌️ XAML Styling Configuration
+
+The XAML styling formatter supports per-project configuration via `Settings.XamlStyler` files. Place a `Settings.XamlStyler` file in your project or solution root to customize formatting rules.
+
+The formatter discovers config files by walking up the directory tree from the file being formatted. If no config file is found, sensible defaults are used.
 
 ## 📋 Requirements
 

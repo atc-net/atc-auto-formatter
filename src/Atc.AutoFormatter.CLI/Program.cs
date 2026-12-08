@@ -2,14 +2,16 @@ namespace Atc.AutoFormatter.CLI;
 
 public static class Program
 {
-    public static Task<int> Main(string[] args)
+    private const int RedirectedOutputWidth = 500;
+
+    public static async Task<int> Main(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
 
         args = SetHelpArgumentIfNeeded(args);
 
         var configuration = new ConfigurationBuilder()
-            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
+            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
             .Build();
 
         var consoleLoggerConfiguration = new ConsoleLoggerConfiguration();
@@ -17,20 +19,25 @@ public static class Program
 
         ProgramCsHelper.SetMinimumLogLevelIfNeeded(args, consoleLoggerConfiguration);
 
-        var serviceCollection = ServiceCollectionFactory.Create(consoleLoggerConfiguration);
-
-        serviceCollection.AddSingleton<FormatterOptions>();
-        serviceCollection.AddSingleton<FormatterEngine>(sp =>
+        // A redirected console (CI logs, coding agents) is treated as 80 columns wide, which wraps
+        // file paths in the middle; one result per line is easier to read and to search.
+        if (System.Console.IsOutputRedirected)
         {
-            var options = sp.GetRequiredService<FormatterOptions>();
-            var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
-            return new FormatterEngine(options, loggerFactory.CreateLogger<FormatterEngine>());
-        });
+            AnsiConsole.Profile.Width = RedirectedOutputWidth;
+            consoleLoggerConfiguration.ConsoleConfiguration = console => console.Profile.Width = RedirectedOutputWidth;
+        }
+
+        var serviceCollection = ServiceCollectionFactory.Create(consoleLoggerConfiguration);
 
         var app = CommandAppFactory.CreateWithRootCommand<RootCommand>(serviceCollection);
         app.ConfigureCommands();
 
-        return app.RunAsync(args);
+        // Spectre returns a negative number for invalid arguments; the documented code for every
+        // error is 2, so a script or an agent can tell "needs formatting" (1) from "failed" (2).
+        var exitCode = await app.RunAsync(args);
+        return exitCode < 0
+            ? ExitCodes.Error
+            : exitCode;
     }
 
     private static string[] SetHelpArgumentIfNeeded(string[] args)

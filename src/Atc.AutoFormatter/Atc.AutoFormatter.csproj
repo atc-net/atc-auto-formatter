@@ -12,12 +12,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Atc" Version="3.0.18" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.3" />
+    <PackageReference Include="Atc" Version="4.3.0" />
+    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Atc.XamlToolkit.XamlStyler" Version="3.0.18" />
+    <PackageReference Include="Atc.XamlToolkit.XamlStyler" Version="4.1.0" />
   </ItemGroup>
 
 </Project>

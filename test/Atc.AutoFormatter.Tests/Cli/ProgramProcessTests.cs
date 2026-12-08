@@ -1,0 +1,193 @@
+namespace Atc.AutoFormatter.Tests.Cli;
+
+/// <summary>
+/// Runs the CLI as a process: exit codes, what is written to disk, and that <c>--json</c> writes
+/// nothing but the JSON document to standard output, so an agent can parse it.
+/// </summary>
+public sealed class ProgramProcessTests
+{
+    [Fact]
+    public async Task NoArguments_ShowsTheCommands()
+    {
+        using var workspace = new TestWorkspace();
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null);
+
+        result.ExitCode.Should().Be(0, result.ToString());
+        result.StandardOutput.Should().Contain("format").And.Contain("check").And.Contain("xaml-settings");
+    }
+
+    [Fact]
+    public async Task Check_UnformattedXaml_ExitsWithOneAndDoesNotWrite()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check");
+
+        result.ExitCode.Should().Be(1, result.ToString());
+        workspace.ReadFile("src/MainWindow.xaml").Should().Be(XamlSamples.Unformatted);
+    }
+
+    [Fact]
+    public async Task Format_ThenCheck_ExitsWithZero()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
+
+        var format = await CliRunner.Run(workspace.Root, standardInput: null, "format");
+        var check = await CliRunner.Run(workspace.Root, standardInput: null, "check");
+
+        format.ExitCode.Should().Be(0, format.ToString());
+        workspace.ReadFile("src/MainWindow.xaml").Should().NotBe(XamlSamples.Unformatted);
+        check.ExitCode.Should().Be(0, check.ToString());
+    }
+
+    [Fact]
+    public async Task CheckJson_WritesOnlyTheJsonDocument()
+    {
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--json");
+
+        result.ExitCode.Should().Be(1, result.ToString());
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var root = document.RootElement;
+        root.GetProperty("command").GetString().Should().Be("check");
+        root.GetProperty("changed").GetInt32().Should().Be(1);
+        var file = root.GetProperty("results").EnumerateArray().Should().ContainSingle().Subject;
+        file.GetProperty("path").GetString().Should().Be(path);
+        file.GetProperty("formatter").GetString().Should().Be("xaml");
+        file.GetProperty("status").GetString().Should().Be("changed");
+        file.GetProperty("written").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CheckJson_InvalidXaml_ExitsWithTwoAndReportsTheLine()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("Broken.xaml", XamlSamples.Invalid);
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--json");
+
+        result.ExitCode.Should().Be(2, result.ToString());
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var file = document.RootElement.GetProperty("results").EnumerateArray().Should().ContainSingle().Subject;
+        file.GetProperty("status").GetString().Should().Be("error");
+        file.GetProperty("line").GetInt32().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task FormatStdin_WritesTheFormattedTextAndTouchesNoFile()
+    {
+        using var workspace = new TestWorkspace();
+
+        var result = await CliRunner.Run(workspace.Root, XamlSamples.Unformatted, "format", "--stdin", "Views/MainWindow.xaml");
+
+        result.ExitCode.Should().Be(0, result.ToString());
+        result.StandardOutput.Should().StartWith("<Window").And.NotBe(XamlSamples.Unformatted);
+        workspace.FileExists("Views/MainWindow.xaml").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Format_MissingPath_ExitsWithTwo()
+    {
+        using var workspace = new TestWorkspace();
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "format", "missing-folder");
+
+        result.ExitCode.Should().Be(2, result.ToString());
+    }
+
+    [Fact]
+    public async Task Check_UnknownFormatter_ExitsWithTwo()
+    {
+        using var workspace = new TestWorkspace();
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--only", "css");
+
+        result.ExitCode.Should().Be(2, result.ToString());
+    }
+
+    [Fact]
+    public async Task XamlSettingsCreate_TakesTheIndentationFromEditorConfig()
+    {
+        using var workspace = new TestWorkspace("[*.xaml]\nindent_style = space\nindent_size = 2\n");
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "xaml-settings", "create");
+
+        result.ExitCode.Should().Be(0, result.ToString());
+        using var document = JsonDocument.Parse(workspace.ReadFile("Settings.XamlStyler"));
+        document.RootElement.GetProperty("IndentSize").GetInt32().Should().Be(2);
+        document.RootElement.GetProperty("IndentWithTabs").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task XamlSettingsCreate_AvaloniaRepository_TakesTheAxamlIndentation()
+    {
+        using var workspace = new TestWorkspace("[*]\nindent_size = 4\n[*.axaml]\nindent_size = 2\n");
+        workspace.WriteFile("src/Views/MainView.axaml", XamlSamples.Unformatted);
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "xaml-settings", "create");
+
+        result.ExitCode.Should().Be(0, result.ToString());
+        using var document = JsonDocument.Parse(workspace.ReadFile("Settings.XamlStyler"));
+        document.RootElement.GetProperty("IndentSize").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task CheckJson_AxamlFile_IsFormatted()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("src/Views/MainView.axaml", XamlSamples.Unformatted);
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--json");
+
+        result.ExitCode.Should().Be(1, result.ToString());
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var file = document.RootElement.GetProperty("results").EnumerateArray().Should().ContainSingle().Subject;
+        file.GetProperty("path").GetString().Should().EndWith("MainView.axaml");
+        file.GetProperty("formatter").GetString().Should().Be("xaml");
+    }
+
+    [Fact]
+    public async Task XamlSettingsCreate_ExistingFile_IsOnlyReplacedWithForce()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("Settings.XamlStyler", "{}");
+
+        var withoutForce = await CliRunner.Run(workspace.Root, standardInput: null, "xaml-settings", "create");
+        var unchanged = workspace.ReadFile("Settings.XamlStyler");
+        var withForce = await CliRunner.Run(workspace.Root, standardInput: null, "xaml-settings", "create", "--force");
+
+        withoutForce.ExitCode.Should().Be(2, withoutForce.ToString());
+        unchanged.Should().Be("{}");
+        withForce.ExitCode.Should().Be(0, withForce.ToString());
+        workspace.ReadFile("Settings.XamlStyler").Should().Contain("\"IndentSize\"");
+    }
+
+    [Fact]
+    public async Task XamlSettingsShowJson_TellsWhereEachValueComesFrom()
+    {
+        using var workspace = new TestWorkspace("[*.xaml]\nindent_size = 2\n");
+        workspace.WriteFile("Settings.XamlStyler", "{ \"AttributesTolerance\": 1 }");
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "xaml-settings", "show", "src/MainWindow.xaml", "--json");
+
+        result.ExitCode.Should().Be(0, result.ToString());
+        using var document = JsonDocument.Parse(result.StandardOutput);
+        var settings = document.RootElement.GetProperty("settings").EnumerateArray().ToList();
+        Source(settings, "AttributesTolerance").Should().StartWith("Settings.XamlStyler");
+        Source(settings, "IndentSize").Should().StartWith(".editorconfig");
+        Source(settings, "MaxAttributesPerLine").Should().Be("default");
+    }
+
+    private static string? Source(
+        IEnumerable<JsonElement> settings,
+        string key)
+        => settings
+            .Single(x => x.GetProperty("key").GetString() == key)
+            .GetProperty("source")
+            .GetString();
+}

@@ -1,23 +1,15 @@
 namespace Atc.AutoFormatter.Tests.Formatters;
 
-public sealed class XamlStylingFormatterTests : IDisposable
+public sealed class XamlStylingFormatterTests
 {
-    private readonly string tempDir;
-    private readonly XamlStylingFormatter sut;
-
-    public XamlStylingFormatterTests()
-    {
-        tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        Directory.CreateDirectory(tempDir);
-
-        sut = new XamlStylingFormatter(new FormatterOptions());
-    }
-
     [Theory]
     [InlineData(".xaml")]
     [InlineData(".axaml")]
     public void CanProcess_SupportedExtension_ReturnsTrue(string extension)
     {
+        // Arrange
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+
         // Act
         var result = sut.CanProcess(extension);
 
@@ -30,6 +22,9 @@ public sealed class XamlStylingFormatterTests : IDisposable
     [InlineData(".txt")]
     public void CanProcess_UnsupportedExtension_ReturnsFalse(string extension)
     {
+        // Arrange
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+
         // Act
         var result = sut.CanProcess(extension);
 
@@ -38,79 +33,122 @@ public sealed class XamlStylingFormatterTests : IDisposable
     }
 
     [Fact]
-    public void Process_FormatsXamlFile_ReturnsTrue()
-    {
-        // Arrange - unformatted XAML with poor attribute ordering
-        var filePath = Path.Combine(tempDir, "test.xaml");
-        var unformattedXaml = """
-            <Window x:Class="MyApp.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MainWindow" Height="450" Width="800">
-                <Grid>
-                    <Button Content="Click me" Width="100" Height="30" Margin="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Grid>
-            </Window>
-            """;
-        File.WriteAllText(filePath, unformattedXaml);
-
-        // Act
-        var result = sut.Process(filePath);
-
-        // Assert
-        result.Should().BeTrue();
-        var content = File.ReadAllText(filePath);
-        content.Should().NotBe(unformattedXaml);
-    }
-
-    [Fact]
-    public void Process_AlreadyFormatted_ReturnsFalse()
-    {
-        // Arrange - format once to get canonical form
-        var filePath = Path.Combine(tempDir, "formatted.xaml");
-        var unformattedXaml = """
-            <Window x:Class="MyApp.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="MainWindow" Height="450" Width="800">
-                <Grid>
-                    <Button Content="Click me" />
-                </Grid>
-            </Window>
-            """;
-        File.WriteAllText(filePath, unformattedXaml);
-        sut.Process(filePath);
-
-        // Act - process again
-        var result = sut.Process(filePath);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Process_ForceUtf8Bom_AddsBomToFile()
+    public void Process_UnformattedFile_IsChangedAndWritten()
     {
         // Arrange
-        var options = new FormatterOptions { ForceUtf8Bom = true };
-        var formatter = new XamlStylingFormatter(options);
-        var filePath = Path.Combine(tempDir, "bom_test.xaml");
-        var xaml = """
-            <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Test" Height="450" Width="800">
-                <Grid />
-            </Window>
-            """;
-        File.WriteAllBytes(filePath, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(xaml));
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("MainWindow.xaml", XamlSamples.Unformatted);
+        var sut = new XamlStylingFormatter(new FormatterOptions());
 
         // Act
-        formatter.Process(filePath);
+        var result = sut.Process(path, write: true);
 
-        // Assert — file must now start with BOM bytes
-        var bytes = File.ReadAllBytes(filePath);
-        bytes.Should().HaveCountGreaterThan(3);
-        var hasBom = bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-        hasBom.Should().BeTrue("ForceUtf8Bom = true should add BOM to the output file");
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        result.Written.Should().BeTrue();
+        result.Formatter.Should().Be("xaml");
+        workspace.ReadFile("MainWindow.xaml").Should().NotBe(XamlSamples.Unformatted);
     }
 
-    public void Dispose()
+    [Fact]
+    public void Process_FormattedFile_IsUnchanged()
     {
-        if (Directory.Exists(tempDir))
-        {
-            Directory.Delete(tempDir, recursive: true);
-        }
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("MainWindow.xaml", XamlSamples.Unformatted);
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+        sut.Process(path, write: true);
+
+        // Act
+        var result = sut.Process(path, write: true);
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Unchanged);
+        result.Written.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Process_CheckMode_ReportsTheChangeWithoutWriting()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("MainWindow.xaml", XamlSamples.Unformatted);
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.Process(path, write: false);
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        result.Written.Should().BeFalse();
+        workspace.ReadFile("MainWindow.xaml").Should().Be(XamlSamples.Unformatted);
+    }
+
+    [Fact]
+    public void Process_InvalidXaml_ReportsAnErrorWithTheLine()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("Broken.xaml", XamlSamples.Invalid);
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.Process(path, write: true);
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Error);
+        result.Line.Should().Be(3);
+        result.Message.Should().Contain("Invalid XAML");
+        workspace.ReadFile("Broken.xaml").Should().Be(XamlSamples.Invalid);
+    }
+
+    [Fact]
+    public void Process_ConfigPathOption_UsesThatFile()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var configPath = workspace.WriteFile("styles/Custom.XamlStyler", "{ \"IndentSize\": 2 }");
+        var path = workspace.WriteFile("MainWindow.xaml", XamlSamples.Unformatted);
+        var sut = new XamlStylingFormatter(new FormatterOptions { XamlStylerConfigPath = configPath });
+
+        // Act
+        sut.Process(path, write: true);
+
+        // Assert
+        workspace.ReadFile("MainWindow.xaml").Should().Contain("\n  <Grid>");
+    }
+
+    [Fact]
+    public void Process_InvalidSettingsFile_ReportsAnErrorAndDoesNotWrite()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("Settings.XamlStyler", "{ not json");
+        var path = workspace.WriteFile("MainWindow.xaml", XamlSamples.Unformatted);
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.Process(path, write: true);
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Error);
+        result.Message.Should().Contain("Settings.XamlStyler");
+        workspace.ReadFile("MainWindow.xaml").Should().Be(XamlSamples.Unformatted);
+    }
+
+    [Fact]
+    public void FormatText_ReturnsTheFormattedText()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var sut = new XamlStylingFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.FormatText(XamlSamples.Unformatted, workspace.PathOf("Views/MainWindow.xaml"));
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        result.FormattedText.Should().StartWith("<Window").And.NotBe(XamlSamples.Unformatted);
+        workspace.FileExists("Views/MainWindow.xaml").Should().BeFalse();
     }
 }

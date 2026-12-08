@@ -47,7 +47,7 @@ public sealed class ProgramProcessTests
     public async Task CheckJson_WritesOnlyTheJsonDocument()
     {
         using var workspace = new TestWorkspace();
-        var path = workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
+        workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
 
         var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--json");
 
@@ -57,7 +57,14 @@ public sealed class ProgramProcessTests
         root.GetProperty("command").GetString().Should().Be("check");
         root.GetProperty("changed").GetInt32().Should().Be(1);
         var file = root.GetProperty("results").EnumerateArray().Should().ContainSingle().Subject;
-        file.GetProperty("path").GetString().Should().Be(path);
+
+        // The full path the CLI process sees, which need not be spelled as the test's temp path:
+        // on macOS /var is a link to /private/var.
+        var reportedPath = file.GetProperty("path").GetString()!;
+        Path.IsPathFullyQualified(reportedPath).Should().BeTrue(reportedPath);
+        reportedPath.Should().EndWith(Path.Combine("src", "MainWindow.xaml"));
+        (await File.ReadAllTextAsync(reportedPath, TestContext.Current.CancellationToken))
+            .Should().Be(XamlSamples.Unformatted);
         file.GetProperty("formatter").GetString().Should().Be("xaml");
         file.GetProperty("status").GetString().Should().Be("changed");
         file.GetProperty("written").GetBoolean().Should().BeFalse();

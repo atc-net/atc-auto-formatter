@@ -2,7 +2,9 @@
 
 # 🎨 Atc.AutoFormatter
 
-A cross-platform .NET library and CLI tool for automated code file formatting — including trailing newline fixes (SA1518) and XAML styling — targeting .NET projects.
+A .NET library and CLI tool that formats XAML with [XAML Styler](https://github.com/Xavalon/XamlStyler)
+settings and fixes final newlines as `.editorconfig` says. Made for developers, CI and coding agents:
+`check` exit codes, a JSON result, and formatting text from standard input.
 
 ## 📋 Table of Contents
 
@@ -10,191 +12,155 @@ A cross-platform .NET library and CLI tool for automated code file formatting �
   - [📋 Table of Contents](#-table-of-contents)
   - [✨ Features](#-features)
   - [🚀 Getting Started](#-getting-started)
-    - [📦 Library Installation](#-library-installation)
-    - [🔧 CLI Installation](#-cli-installation)
-  - [📖 Usage](#-usage)
-    - [🖥️ CLI Usage](#️-cli-usage)
-    - [📚 Library Usage](#-library-usage)
+  - [🖥️ Commands](#️-commands)
+    - [format and check](#format-and-check)
+    - [xaml-settings](#xaml-settings)
+    - [Exit codes](#exit-codes)
+  - [🤖 For Coding Agents](#-for-coding-agents)
+  - [🤝 Working alongside the Visual Studio XAML Styler extension](#-working-alongside-the-visual-studio-xaml-styler-extension)
   - [🔨 Formatters](#-formatters)
-    - [🔚 format-trailing-newline](#-format-trailing-newline)
-    - [🖌️ format-xaml-styling](#️-format-xaml-styling)
-  - [📁 Supported File Types](#-supported-file-types)
-  - [🚫 Excluded Directories](#-excluded-directories)
-  - [⚙️ Configuration](#️-configuration)
+  - [📚 Library Usage](#-library-usage)
   - [📋 Requirements](#-requirements)
   - [🤝 How to Contribute](#-how-to-contribute)
 
 ## ✨ Features
 
-- ✅ **Trailing Newline Removal** — Fixes SA1518 violations by stripping trailing `\r\n` / `\n` from code files
-- ✅ **XAML Styling** — Applies consistent styling to `.xaml` and `.axaml` files powered by [Atc.XamlToolkit.XamlStyler](https://github.com/atc-net/atc-xaml-toolkit)
-- ✅ **Recursive Directory Processing** — Walk entire project trees with smart directory exclusions
-- ✅ **Single File Mode** — Format a single file when you don't need the full sweep
-- ✅ **Cross-Platform CLI** — Global .NET tool installable via `dotnet tool install`
-- ✅ **Embeddable Library** — Use `Atc.AutoFormatter` as a NuGet package in your own tools and pipelines
+- ✅ **XAML formatting** — `.xaml` and `.axaml` with [Atc.XamlToolkit.XamlStyler](https://github.com/atc-net/atc-xaml-toolkit), reading the same `Settings.XamlStyler` as the Visual Studio extension
+- ✅ **Follows `.editorconfig`** — indentation, line endings, final newline and byte order mark
+- ✅ **Check mode** — exit code 1 when a file needs formatting, for CI and pre-commit hooks
+- ✅ **JSON result** — `--json` for scripts and coding agents, with line and column for invalid XAML
+- ✅ **Standard input** — `--stdin <path>` formats text without touching a file
+- ✅ **Safe** — a content guard refuses any change that would lose an element, attribute, text or comment; files are written through a temporary file
+- ✅ **Filters** — `--only`, `--include`, `--exclude`; `bin`, `obj`, `.git`, `.vs`, `node_modules` and `TestResults` are skipped
 
 ## 🚀 Getting Started
 
-### 📦 Library Installation
+```bash
+dotnet tool install -g atc-auto-formatter
+
+# Write Settings.XamlStyler at the solution or repository root, indentation from .editorconfig
+atc-auto-formatter xaml-settings create
+
+# Format every XAML file under the current folder
+atc-auto-formatter format --only xaml
+```
+
+## 🖥️ Commands
+
+### format and check
+
+```bash
+atc-auto-formatter format [PATHS...] [OPTIONS]   # format and write
+atc-auto-formatter check  [PATHS...] [OPTIONS]   # report only
+```
+
+| Option | Meaning |
+|--------|---------|
+| `PATHS` | Files and folders; default the current folder. A file named here is always formatted |
+| `--only <FORMATTER>` | Run only `xaml` or `trailing-newline`; can be repeated |
+| `--include <GLOB>` | Only files matching the glob, relative to each folder; a glob without `/` matches in every subfolder |
+| `--exclude <GLOB>` | Skip files matching the glob, or everything in a folder it names |
+| `--config <FILE>` | Use this XAML Styler settings file for every XAML file |
+| `--search-to-drive-root` | Search for `Settings.XamlStyler` past the solution or repository folder |
+| `--no-editorconfig` | Ignore `.editorconfig` |
+| `--stdin <PATH>` | Format standard input as if it were this file; `format` writes the result to standard output |
+| `--json` | Write only a JSON result to standard output |
+
+```
+19:42:23:890 Needs formatting: src\MyApp\Views\SettingsView.xaml [xaml]
+19:42:23:897 Done: 4 file(s) checked, 1 need formatting, 0 error(s).
+```
+
+### xaml-settings
+
+```bash
+# Write Settings.XamlStyler with every setting (refuses to replace one without --force)
+atc-auto-formatter xaml-settings create [FOLDER] [--force] [--no-editorconfig]
+
+# Show the settings a XAML file is formatted with, and where each value comes from
+atc-auto-formatter xaml-settings show <FILE> [--json]
+```
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Nothing to do, or everything was formatted |
+| `1` | `check` found files that need formatting |
+| `2` | An error: invalid XAML, an unreadable file, an invalid `Settings.XamlStyler` or invalid arguments |
+
+## 🤖 For Coding Agents
+
+After editing XAML, run:
+
+```bash
+atc-auto-formatter format src/MyApp --only xaml --json
+```
+
+```json
+{
+  "command": "format",
+  "files": 42,
+  "changed": 1,
+  "errors": 1,
+  "formatters": { "xaml": { "files": 42, "changed": 1, "errors": 1 } },
+  "results": [
+    { "path": "C:\\Repo\\src\\MyApp\\Views\\Broken.xaml", "formatter": "xaml", "status": "error", "written": false, "message": "Invalid XAML: ...", "line": 3, "column": 3 },
+    { "path": "C:\\Repo\\src\\MyApp\\Views\\MainView.xaml", "formatter": "xaml", "status": "changed", "written": true }
+  ]
+}
+```
+
+- `results` lists only files that changed, failed or have warnings; the counts cover every file.
+- Results are sorted by path, so the output is stable between runs.
+- To format text that is not saved yet: `atc-auto-formatter format --stdin Views/MainView.xaml < draft.xaml`.
+
+## 🤝 Working alongside the Visual Studio XAML Styler extension
+
+- **Same settings:** both read the nearest `Settings.XamlStyler`. The search stops at the folder with the
+  solution or `.git`, like the extension's. Commit one at the solution root (`xaml-settings create`).
+- **Same output:** with the same settings, the text matches XamlStyler.Console 3.2501.8 on all 565
+  XAML files of atc-wpf.
+- **`.editorconfig` decides the rest:** this tool keeps a file's line endings and byte order mark unless
+  `end_of_line` or `charset` says otherwise, and sets the final newline from `insert_final_newline`.
+- **Stable:** every atc-wpf file is stable after one pass, so the text of a file formatted on save in
+  Visual Studio passes `check`.
+- **Byte order mark:** XamlStyler.Console writes one to every file it changes. The Visual Studio
+  extension did not, in a test with `charset = utf-8`: the file it saved passed `check` unchanged.
+
+📖 [XAML Styling Formatter](docs/format-xaml-styling.md) has the settings, precedence and examples.
+
+## 🔨 Formatters
+
+| Name | Files | What it does |
+|------|-------|--------------|
+| `xaml` | `.xaml`, `.axaml` | XAML Styler formatting, plus line endings, final newline and byte order mark from `.editorconfig` — 📖 [docs](docs/format-xaml-styling.md) |
+| `trailing-newline` | `.cs`, `.csproj`, `.props`, `.targets`, `.editorconfig`, `.slnx`, `.sln`, `.json` | Adds or removes the final newline as `insert_final_newline` says; nothing when it is not set — 📖 [docs](docs/format-trailing-newline.md) |
+
+## 📚 Library Usage
 
 ```bash
 dotnet add package Atc.AutoFormatter
 ```
 
-### 🔧 CLI Installation
-
-```bash
-dotnet tool install -g atc-auto-formatter
-```
-
-## 📖 Usage
-
-### 🖥️ CLI Usage
-
-Format the current directory recursively:
-
-```bash
-atc-auto-formatter format .
-```
-
-Format a specific project folder:
-
-```bash
-atc-auto-formatter format src/MyProject
-```
-
-Format a single file:
-
-```bash
-atc-auto-formatter format src/MyProject/Program.cs
-```
-
-### 📚 Library Usage
-
-Use the library directly in your own tools:
-
 ```csharp
 using Atc.AutoFormatter;
+using Atc.AutoFormatter.Formatters;
 using Atc.AutoFormatter.Options;
 
-var options = new FormatterOptions();
-var engine = new FormatterEngine(options);
-
-// Format a directory recursively
-var fixedCount = engine.Format(@"C:\MyProject\src");
-
-Console.WriteLine($"Fixed {fixedCount} file(s).");
-```
-
-With dependency injection and logging:
-
-```csharp
-using Atc.AutoFormatter;
-using Atc.AutoFormatter.Options;
-using Microsoft.Extensions.Logging;
-
-using var loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-
-var options = new FormatterOptions();
-var engine = new FormatterEngine(options, loggerFactory.CreateLogger<FormatterEngine>());
-
-engine.Format(".");
-```
-
-## 🔨 Formatters
-
-### 🔚 format-trailing-newline
-
-Removes trailing newline characters (`\r\n`, `\n`) from the end of files. This fixes **SA1518** StyleCop violations when `.editorconfig` has `insert_final_newline = false`.
-
-**How it works:**
-1. Reads the file as raw bytes
-2. Strips all trailing `\r` and `\n` bytes
-3. Writes back only if changes were made (idempotent)
-
-> ⚠️ Before running, confirm your `.editorconfig` has `insert_final_newline = false`. If set to `true`, removing trailing newlines may conflict with your editor configuration.
-
-📖 [Detailed documentation](docs/format-trailing-newline.md)
-
-### 🖌️ format-xaml-styling
-
-Applies consistent XAML styling to `.xaml` and `.axaml` files using the [Atc.XamlToolkit.XamlStyler](https://github.com/atc-net/atc-xaml-toolkit) engine (maintained in the [atc-xaml-toolkit](https://github.com/atc-net/atc-xaml-toolkit) repository).
-
-**Key features:**
-- 🔀 **Attribute reordering** — Sorts attributes into a consistent, configurable order
-- 📐 **Indentation** — Normalizes indentation for elements and attributes
-- 🧩 **Element formatting** — Enforces line-break and self-closing rules
-- ⚙️ **Settings.XamlStyler** — Discovers and applies per-project config files automatically
-- 🚫 **Zero external dependencies** — Hand-written markup extension parser (no Irony)
-- 🔄 **Compatible** — Drop-in compatible with [Xavalon/XamlStyler](https://github.com/Xavalon/XamlStyler) config files and Visual Studio extension
-
-📖 [Detailed documentation](docs/format-xaml-styling.md)
-
-## 📁 Supported File Types
-
-| Extension | Formatters Applied |
-|-----------|-------------------|
-| `.cs` | 🔚 format-trailing-newline |
-| `.xaml` | 🔚 format-trailing-newline, 🖌️ format-xaml-styling |
-| `.axaml` | 🔚 format-trailing-newline, 🖌️ format-xaml-styling |
-| `.csproj` | 🔚 format-trailing-newline |
-| `.props` | 🔚 format-trailing-newline |
-| `.targets` | 🔚 format-trailing-newline |
-| `.editorconfig` | 🔚 format-trailing-newline |
-| `.slnx` | 🔚 format-trailing-newline |
-| `.sln` | 🔚 format-trailing-newline |
-| `.json` | 🔚 format-trailing-newline |
-
-## 🚫 Excluded Directories
-
-The following directories are automatically skipped during recursive processing:
-
-| Directory | Reason |
-|-----------|--------|
-| `bin` | 🏗️ Build output |
-| `obj` | 🏗️ Intermediate build output |
-| `.vs` | 🔧 Visual Studio metadata |
-| `.git` | 📂 Git repository data |
-| `node_modules` | 📦 Node.js dependencies |
-
-## ⚙️ Configuration
-
-Customize behavior via `FormatterOptions`:
-
-```csharp
-var options = new FormatterOptions
+var engine = new FormatterEngine(new FormatterOptions
 {
-    TrailingNewLineExtensions = [".cs", ".xaml", ".csproj"],
-    XamlStylingExtensions = [".xaml"],
-    ExcludedDirectories = ["bin", "obj", ".git", "node_modules", "dist"],
-};
+    Formatters = [FormatterNames.Xaml],
+    ExcludePatterns = ["Generated"],
+});
 
-var engine = new FormatterEngine(options);
-engine.Format(".");
-```
+var run = engine.Run(["src"], write: false); // write: false is check mode
 
-### 🔤 UTF-8 BOM Handling
-
-By default, `Atc.AutoFormatter` preserves the original BOM (Byte Order Mark) state of each file — if a file has a BOM it keeps it, if it doesn't it stays without one.
-
-The 3rd-party [XamlStyler](https://github.com/Xavalon/XamlStyler) Visual Studio extension unconditionally adds a UTF-8 BOM to every file it writes. This is a known upstream issue. When both tools are used on the same codebase (e.g. developers using XamlStyler on save in Visual Studio, while AI agents use `atc-auto-formatter`), the BOM difference causes ping-pong diffs on every commit.
-
-To avoid this during migration, set `ForceUtf8Bom = true`:
-
-```csharp
-var options = new FormatterOptions
+foreach (var result in run.Results)
 {
-    ForceUtf8Bom = true, // Match 3rd-party XamlStyler BOM behavior
-};
+    Console.WriteLine($"{result.Status} {result.FilePath} {result.Message}");
+}
 ```
-
-> ⚠️ `ForceUtf8Bom` defaults to `false` because preserving original BOM state is the correct behavior. We are waiting for the upstream XamlStyler to fix their BOM handling — once that is resolved, this option can be left at its default.
-
-### 🖌️ XAML Styling Configuration
-
-The XAML styling formatter supports per-project configuration via `Settings.XamlStyler` files. Place a `Settings.XamlStyler` file in your project or solution root to customize formatting rules.
-
-The formatter discovers config files by walking up the directory tree from the file being formatted. If no config file is found, sensible defaults are used.
 
 ## 📋 Requirements
 

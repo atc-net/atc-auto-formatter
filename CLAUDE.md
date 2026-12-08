@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Atc.AutoFormatter is a .NET library and CLI tool for automated code file formatting. It supports trailing newline removal (SA1518 fix) and XAML styling across .NET projects.
+Atc.AutoFormatter is a .NET library and CLI tool for automated code file formatting. It formats XAML with XAML Styler settings and fixes final newlines as `.editorconfig` says, for developers, CI and coding agents (check mode, `--json`, `--stdin`).
 
 ## Build Commands
 
@@ -28,13 +28,15 @@ dotnet clean -c Release && dotnet nuget locals all --clear
 
 ## Project Structure
 
-The solution contains the following projects:
+- **Atc.AutoFormatter** - Core library: `FormatterEngine`, the formatters and `FormatterOptions`
+- **Atc.AutoFormatter.CLI** - CLI tool published as the `atc-auto-formatter` .NET global tool
+- **Atc.AutoFormatter.Tests** - Unit tests and process-level CLI tests (`test/Atc.AutoFormatter.Tests/Cli`)
 
-- **Atc.AutoFormatter** - Core library with formatting logic and engine
-- **Atc.AutoFormatter.CLI** - CLI tool published as `atc-auto-formatter` .NET global tool
-- **Atc.XamlToolkit.XamlStyler** - XAML styling engine with hand-written markup extension parser (no Irony dependency), attribute reordering, indentation, and element formatting
-- **Atc.AutoFormatter.Tests** - Unit tests for the core formatting library
-- **Atc.XamlToolkit.XamlStyler.Tests** - Unit tests for the XAML styling engine
+The XAML engine is **not** in this repository: it is the `Atc.XamlToolkit.XamlStyler` package from
+[atc-xaml-toolkit](https://github.com/atc-net/atc-xaml-toolkit). Settings resolution (`Settings.XamlStyler`
++ `.editorconfig`), the per-file result, the content guard and the safe write live there, in the
+`Atc.XamlToolkit.XamlStyler.Processing` namespace (`XamlFileFormatter`, `XamlStylerSettingsResolver`,
+`EditorConfigResolver`). Fix engine behaviour there, release it, then bump the package here.
 
 All projects target .NET 10.
 
@@ -42,42 +44,47 @@ All projects target .NET 10.
 
 ### FormatterEngine
 
-The main engine (`FormatterEngine.cs`) orchestrates file formatting:
-- Accepts a file or directory path
-- Walks directories recursively, skipping excluded directories (bin, obj, .vs, .git, node_modules)
-- Dispatches files to appropriate formatters based on extension
+`FormatterEngine.Run(paths, write)` formats files and folders and returns a `FormatRunResult`:
+- A file named directly is always formatted; folders are walked, skipping `ExcludedDirectories`
+  (bin, obj, .vs, .git, node_modules, TestResults) and filtering by `IncludePatterns` / `ExcludePatterns`
+  (`Microsoft.Extensions.FileSystemGlobbing`; a pattern without `/` matches in every subfolder)
+- `write: false` is check mode; nothing is thrown for a bad file, every problem is a result
+- Results are sorted by path (ordinal), then formatter
+- `FormatText(text, path)` formats text as if it were that file (used by `--stdin`)
 
 ### Formatters
 
-Each formatter implements `IFileFormatter`:
-- `TrailingNewLineFormatter` - Removes trailing newline characters (fixes SA1518)
-- `XamlStylingFormatter` - Applies XAML styling to `.xaml`/`.axaml` files; delegates to `XamlStylerService` from `Atc.XamlToolkit.XamlStyler`
+Each formatter implements `IFileFormatter` (`Process(path, write)` and `FormatText(text, path)`,
+both returning `FileFormatResult`):
+- `XamlStylingFormatter` (`xaml`) - `.xaml`/`.axaml`; delegates to `XamlFileFormatter`
+- `TrailingNewLineFormatter` (`trailing-newline`) - adds or removes the final newline as
+  `insert_final_newline` in `.editorconfig` says; does nothing when it is not set
 
-`FileFormatterFactory` maps file extensions to the appropriate set of formatters.
-
-### XamlStylerService
-
-The `XamlStylerService` (in `Atc.XamlToolkit.XamlStyler`) is the XAML formatting engine:
-- Uses a hand-written markup extension parser (no Irony grammar dependency)
-- Supports attribute reordering, indentation normalization, and element formatting
-- Discovers `Settings.XamlStyler` config files by walking up the directory tree from the formatted file
-- Falls back to sensible defaults when no config is found
+`FileFormatterFactory` creates the formatters selected by `FormatterOptions.Formatters` (empty = all).
 
 ### Extension-to-Formatter Mapping
 
 | Extension | Formatters |
 |-----------|------------|
-| .cs, .csproj, .props, .targets, .editorconfig, .slnx, .sln, .json | TrailingNewLine |
-| .xaml, .axaml | TrailingNewLine, XamlStyling |
+| .cs, .csproj, .props, .targets, .editorconfig, .slnx, .sln, .json | trailing-newline |
+| .xaml, .axaml | xaml (sets the final newline itself) |
 
 ### CLI Structure
 
-Commands use Spectre.Console:
-- `format [path]` - Format files in a directory or a single file
+Commands use Spectre.Console (Atc.Console.Spectre):
+- `format [paths]` / `check [paths]` - both run `FormatRunner`; options in `FormatCommandSettings`
+- `xaml-settings create [folder]` / `xaml-settings show <file>`
+- Exit codes (`ExitCodes`): 0 clean or formatted, 1 `check` found changes, 2 any error (Spectre's
+  negative codes for invalid arguments are mapped to 2 in `Program`)
+- `--json`: the console logger writes to stdout, so JSON commands must not log; write with `JsonOutput`
+- Console messages are `[LoggerMessage]` methods in `Logging/Log.cs`
 
-### Configuration
+### Local development against an unreleased engine
 
-`FormatterOptions` controls which extensions and directories are processed. Defaults match common .NET project layouts.
+To try an `Atc.XamlToolkit.XamlStyler` change before it is released, pack it from atc-xaml-toolkit
+into a local folder with a prerelease version (for example `4.2.0-local.*`), add that folder as a
+source in a `nuget.config` here, and reference the prerelease version. Do not commit the
+`nuget.config`, and switch back to a version on nuget.org before CI.
 
 ## Code Style
 
@@ -97,7 +104,7 @@ Uses release-please for automatic version management. Version is defined in `Dir
 
 Tests use:
 - xUnit v3 with Microsoft.Testing.Platform
-- FluentAssertions for assertions
+- AwesomeAssertions for assertions
 - AutoFixture with xUnit3 integration for test data
 - NSubstitute for mocking
 - Atc.Test and Atc.XUnit utilities

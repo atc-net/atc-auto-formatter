@@ -18,10 +18,11 @@ Under the hood, this formatter is powered by **`Atc.XamlToolkit.XamlStyler`**, a
 |---------|---------|
 | 🔋 **Zero external dependencies** | No Irony parser, no Newtonsoft.Json — pure .NET |
 | 🎯 **Multi-target** | `netstandard2.0` + `net10.0` |
-| 📄 **System.Text.Json** | Configuration powered by `System.Text.Json` (not Newtonsoft) |
-| 🆕 **LineEnding option** | Control output line endings (`Auto`, `LF`, `CRLF`) — not available upstream |
-| 🆕 **File encoding preservation** | Detects and preserves original file encoding (BOM-aware) |
-| 🐛 **Fixed upstream bugs** | Various bug fixes from the original Xavalon project |
+| 🤝 **Same output as XAML Styler** | Same `Settings.XamlStyler` keys; on the 565 XAML files of atc-wpf the text is identical to XamlStyler.Console 3.2501.8 |
+| 📝 **Follows `.editorconfig`** | Indentation, line endings, final newline and byte order mark; files keep their own when `.editorconfig` says nothing |
+| 🛡️ **Content guard** | A file is not written if an element, attribute, text or comment would be lost |
+| 💾 **Safe writes** | Written through a temporary file; an error in one file never stops the run |
+| 🐛 **Fixed upstream bugs** | Content-loss and escaping bugs of the original are fixed |
 
 ---
 
@@ -32,7 +33,7 @@ Under the hood, this formatter is powered by **`Atc.XamlToolkit.XamlStyler`**, a
 | 🎨 `.xaml` | WPF / UWP / MAUI | `MainWindow.xaml`, `App.xaml` |
 | 🖌️ `.axaml` | Avalonia UI | `MainView.axaml`, `Styles.axaml` |
 
-> 💡 Both `.xaml` and `.axaml` files also get trailing newline removal applied automatically (via the [Trailing Newline Formatter](format-trailing-newline.md)).
+> 💡 The XAML formatter sets the final newline of XAML files itself, from `insert_final_newline` in `.editorconfig`; the [Trailing Newline Formatter](format-trailing-newline.md) does not touch them.
 
 ---
 
@@ -42,19 +43,34 @@ The XAML Styling Formatter is configured through a JSON file named **`Settings.X
 
 ### 📂 Config File Discovery
 
-The formatter uses a **walk-up directory hierarchy** strategy to find your configuration:
+The nearest `Settings.XamlStyler` wins, searching upwards from the XAML file. The search stops at the
+first folder that holds a solution (`*.sln`, `*.slnx`), a `.vs` folder or a `.git` folder — that folder
+itself is still searched. This matches the Visual Studio extension, which looks up to the solution
+folder, and means a stray file in `C:\Projects` is never picked up.
 
 ```
 📁 C:\Projects\MyApp\src\Views\MainWindow.xaml   ← File being formatted
    ⬆️ Looks for Settings.XamlStyler in:
    📁 C:\Projects\MyApp\src\Views\               ← Check here first
    📁 C:\Projects\MyApp\src\                     ← Then here
-   📁 C:\Projects\MyApp\                         ← Then here ✅ Found!
-   📁 C:\Projects\                               ← Would check here next
-   📁 C:\                                        ← All the way to root
+   📁 C:\Projects\MyApp\                         ← Has MyApp.slnx or .git: last folder searched
 ```
 
-> 🎯 The first `Settings.XamlStyler` file found wins! This allows per-project overrides within a monorepo.
+- `--search-to-drive-root` searches on past that folder (the extension's "Search to drive root" option).
+- `--config <file>` uses one file for every XAML file and skips the search.
+
+### 🥇 Precedence
+
+| Order | Source | Example |
+|-------|--------|---------|
+| 1 | `Settings.XamlStyler` | every key the file sets |
+| 2 | `.editorconfig` | `indent_size` / `indent_style` when the file does not set `IndentSize` / `IndentWithTabs`; `end_of_line`, `insert_final_newline`, `charset` |
+| 3 | Defaults | the upstream XAML Styler defaults |
+
+`atc-auto-formatter xaml-settings show <file>` prints every value and where it came from.
+
+An invalid `Settings.XamlStyler` is an error: the files it applies to are reported and not formatted,
+instead of being formatted with the defaults.
 
 ### 📝 Example `Settings.XamlStyler`
 
@@ -77,7 +93,9 @@ The formatter uses a **walk-up directory hierarchy** strategy to find your confi
 }
 ```
 
-You can also explicitly set the config path via `FormatterOptions.XamlStylerConfigPath` to bypass auto-discovery. 🎛️
+`atc-auto-formatter xaml-settings create` writes a file like this at the solution or repository root,
+with every setting and the indentation taken from `.editorconfig`. Commit it, so the Visual Studio
+extension, the CLI and every developer format alike. 🎛️
 
 ---
 
@@ -88,7 +106,7 @@ You can also explicitly set the config path via `FormatterOptions.XamlStylerConf
 | JSON Property | Type | Default | Description |
 |---------------|------|---------|-------------|
 | `IndentSize` | `int` | `4` | 📏 Number of spaces per indentation level |
-| `IndentWithTabs` | `bool?` | `null` | ↔️ Use tabs instead of spaces for indentation. When `null`, uses spaces |
+| `IndentWithTabs` | `bool?` | `null` | ↔️ Use tabs instead of spaces for indentation. When not set, `indent_style` in `.editorconfig` decides; otherwise spaces |
 
 ### 🏷️ Attribute Formatting
 
@@ -172,7 +190,7 @@ You can also explicitly set the config path via `FormatterOptions.XamlStylerConf
 | JSON Property | Type | Default | Description |
 |---------------|------|---------|-------------|
 | `CommentPadding` | `int` | `2` | 💬 Number of spaces inserted at the start and end of XML comments |
-| `LineEnding` | `enum` | `Auto` | 🔚 Line ending style: `Auto` (system default), `LF`, or `CRLF`. ⚠️ *Not serialized to JSON — set via code only* |
+| `LineEnding` | `enum` | `Auto` | 🔚 Line ending style: `Auto` (keep the file's own), `LF`, or `CRLF`. Set from `end_of_line` in `.editorconfig`. ⚠️ *Not part of `Settings.XamlStyler`* |
 | `SuppressProcessing` | `bool` | `false` | 🚫 When `true`, the styler will skip all processing and return the input unchanged |
 
 ---
@@ -274,25 +292,27 @@ You can also explicitly set the config path via `FormatterOptions.XamlStylerConf
 
 ## 🆚 Differences from Upstream Xavalon/XamlStyler
 
-This implementation is a **clean-room port** with several significant improvements over the original [Xavalon/XamlStyler](https://github.com/Xavalon/XamlStyler):
-
 | Feature | Xavalon/XamlStyler | Atc.XamlToolkit.XamlStyler |
 |---------|---------------------|----------------------------|
-| 📦 **Irony Parser** | ✅ Required | ❌ Removed — zero dependency |
-| 📦 **Newtonsoft.Json** | ✅ Required | ❌ Removed — uses `System.Text.Json` |
-| 🎯 **Target Frameworks** | .NET Framework / netstandard | `netstandard2.0` + `net10.0` |
-| ⚙️ **Configuration** | Newtonsoft.Json | `System.Text.Json` with comments & trailing commas support |
-| 🔚 **LineEnding Option** | ❌ Not available | ✅ `Auto`, `LF`, `CRLF` |
-| 📝 **File Encoding** | May alter encoding | ✅ Preserves original encoding (BOM-aware detection) |
-| 🐛 **Bug Fixes** | Original bugs present | ✅ Various upstream bugs fixed |
-| 📐 **Dependencies** | Multiple external packages | 🏆 Zero external dependencies |
+| 📦 **Dependencies** | Irony, Newtonsoft.Json | None |
+| ⚙️ **Configuration** | `Settings.XamlStyler` | Same file and keys, with comments and trailing commas allowed |
+| 🔍 **Settings search** | Extension: up to the solution folder. Console: up to a `.vs` folder | Up to the solution or repository folder |
+| 📝 **Byte order mark** | Console writes one to every file it changes | Kept, unless `charset` in `.editorconfig` says otherwise |
+| 🔚 **Line endings** | Platform default | Kept, unless `end_of_line` says otherwise |
+| ✅ **Check mode exit codes** | `-p` exits 1 for "would change" and for errors | 0 clean · 1 would change · 2 error |
+| 🐛 **Content loss** | Some inputs lose or corrupt content | Fixed, and guarded by the content guard |
 
-### 🔑 Why Zero Dependencies Matters
+### 🤝 Working alongside the Visual Studio extension
 
-- 🚀 **Faster builds** — No transitive dependency graph to resolve
-- 🔒 **Fewer supply-chain risks** — No third-party packages to audit
-- 📦 **Smaller deployment** — Leaner NuGet package footprint
-- 🔄 **No version conflicts** — No Newtonsoft.Json version hell
+- Both read the same `Settings.XamlStyler`; commit one at the solution root.
+- With the same settings, the formatted text is the same. On atc-wpf (565 files) every file matched
+  XamlStyler.Console 3.2501.8; the only differences were the byte order mark and the final newline,
+  where this tool follows `.editorconfig`.
+- Every atc-wpf file is stable after one pass, so the text of a file formatted on save in Visual
+  Studio passes `check`.
+- XamlStyler.Console writes a byte order mark to every file it changes. The extension did not, in a
+  test with `charset = utf-8`: the file it saved passed `check` unchanged.
+- Where upstream loses content (fixed here), the two can disagree on that file.
 
 ---
 
@@ -304,31 +324,55 @@ This implementation is a **clean-room port** with several significant improvemen
 dotnet tool install -g atc-auto-formatter
 ```
 
-### Format XAML Files 🎨
+### Format and Check 🎨
 
 ```bash
-# 🔄 Format all XAML files in the current directory (recursively)
-atc-auto-formatter format
+# 🔄 Format all XAML files under the current folder
+atc-auto-formatter format --only xaml
 
-# 🔄 Format all XAML files in a specific directory
-atc-auto-formatter format /path/to/your/project
+# 🔍 Report files that need formatting; exit code 1 if any, 2 on an error
+atc-auto-formatter check --only xaml
 
-# 🔄 Format a single XAML file
-atc-auto-formatter format /path/to/your/MainWindow.xaml
+# 📂 A folder, a project or single files
+atc-auto-formatter format src/MyApp/Views/MainWindow.xaml src/MyApp/App.xaml
+
+# 🎯 Only some files
+atc-auto-formatter format --only xaml --include "*View.xaml" --exclude Generated
 ```
 
-### Example Output 🖥️
+### For Coding Agents 🤖
 
-```
-Formatting: /path/to/your/project
-  [format-xaml-styling] Fixed: /path/to/your/project/MainWindow.xaml
-  [format-xaml-styling] Fixed: /path/to/your/project/App.xaml
-  [format-trailing-newline] Fixed: /path/to/your/project/MainWindow.xaml
-  [format-trailing-newline] Fixed: /path/to/your/project/App.xaml
-Done. 2 file(s) modified.
+```bash
+# JSON result on standard output: counts, and every changed or failed file with line and column
+atc-auto-formatter format src/MyApp --only xaml --json
+
+# Format text without touching the file: the settings of that path are used
+cat Views/MainView.xaml | atc-auto-formatter format --stdin Views/MainView.xaml
 ```
 
-> 💡 Notice both formatters run on XAML files — XAML styling first, then trailing newline removal!
+```json
+{
+  "command": "check",
+  "files": 2,
+  "changed": 1,
+  "errors": 1,
+  "formatters": { "xaml": { "files": 2, "changed": 1, "errors": 1 } },
+  "results": [
+    { "path": "C:\\Repo\\Views\\Broken.xaml", "formatter": "xaml", "status": "error", "written": false, "message": "Invalid XAML: ...", "line": 3, "column": 3 },
+    { "path": "C:\\Repo\\Views\\MainWindow.xaml", "formatter": "xaml", "status": "changed", "written": false }
+  ]
+}
+```
+
+### Settings 🎛️
+
+```bash
+# Write Settings.XamlStyler at the solution or repository root (refuses to replace one without --force)
+atc-auto-formatter xaml-settings create
+
+# Show the settings a file is formatted with, and where each value comes from
+atc-auto-formatter xaml-settings show src/MyApp/Views/MainWindow.xaml
+```
 
 ---
 
@@ -338,82 +382,40 @@ Done. 2 file(s) modified.
 
 ```csharp
 using Atc.AutoFormatter;
+using Atc.AutoFormatter.Formatters;
 using Atc.AutoFormatter.Options;
 
-// 🎛️ Configure options
-var options = new FormatterOptions
-{
-    XamlStylingExtensions = [".xaml", ".axaml"],
-    // 📂 Optional: explicitly set config path (bypasses auto-discovery)
-    XamlStylerConfigPath = "/path/to/Settings.XamlStyler",
-};
+var engine = new FormatterEngine(new FormatterOptions { Formatters = [FormatterNames.Xaml] });
 
-// 🚀 Create the engine and format
-var engine = new FormatterEngine(options);
-var modifiedCount = engine.Format("/path/to/your/project");
+// write: false is check mode
+var run = engine.Run(["/path/to/your/project"], write: true);
 
-Console.WriteLine($"🎉 {modifiedCount} file(s) modified.");
+Console.WriteLine($"{run.ChangedCount} of {run.FileCount} file(s) formatted, {run.ErrorCount} error(s).");
 ```
 
-### Using XamlStylerService Directly 🎯
+### Using the Engine API Directly 🎯
 
-For more control, you can use the `XamlStylerService` directly:
+`Atc.XamlToolkit.XamlStyler.Processing` holds the pieces the CLI is built on:
 
 ```csharp
-using Atc.XamlToolkit.XamlStyler;
-using Atc.XamlToolkit.XamlStyler.Options;
+using Atc.XamlToolkit.XamlStyler.Processing;
 
-// 📋 Load options from a Settings.XamlStyler file
-var stylerOptions = XamlStylerOptions.FromConfigFile("/path/to/Settings.XamlStyler");
+var formatter = new XamlFileFormatter(new XamlStylerSettingsResolver());
 
-// 🔧 Or create options programmatically
-var customOptions = new XamlStylerOptions
+// Settings.XamlStyler + .editorconfig, content guard, safe write
+var result = formatter.FormatFile("/path/to/MainWindow.xaml", write: true);
+
+if (result.Status == XamlFormatStatus.Error)
 {
-    IndentSize = 2,
-    AttributesTolerance = 3,
-    KeepFirstAttributeOnSameLine = true,
-    RemoveEndingTagOfEmptyElement = true,
-    SpaceBeforeClosingSlash = true,
-    EnableAttributeReordering = true,
-    OrderAttributesByName = true,
-    FormatMarkupExtension = true,
-    CommentSpaces = 2,
-};
-
-// 🚀 Create the service
-var service = new XamlStylerService(customOptions);
-
-// 📝 Format a XAML string
-string xamlInput = "<Button Content=\"Hello\" Width=\"100\" />";
-string formatted = service.StyleDocument(xamlInput);
-
-// 💾 Or format a file in-place (returns true if modified)
-bool wasModified = service.StyleFile("/path/to/MainWindow.xaml");
-```
-
-### 🔍 Config File Auto-Discovery
-
-```csharp
-using Atc.XamlToolkit.XamlStyler.Options;
-
-// 🔍 Find the nearest Settings.XamlStyler by walking up the directory tree
-string? configPath = XamlStylerOptions.FindConfigFile("/path/to/your/file.xaml");
-
-if (configPath is not null)
-{
-    Console.WriteLine($"📂 Found config at: {configPath}");
-    var options = new XamlStylerOptions(configPath);
-}
-else
-{
-    Console.WriteLine("⚙️ No config found — using defaults.");
-    var options = new XamlStylerOptions();
+    Console.WriteLine($"{result.ErrorLine},{result.ErrorColumn}: {result.ErrorMessage}");
 }
 ```
+
+For a XAML string only, `new XamlStylerService(options).StyleDocument(xaml)` is still available.
 
 ---
 
 ## 🔗 Related
 
-- ✂️ [Trailing Newline Formatter](format-trailing-newline.md) — Remove trailing newlines from source files
+- ✂️ [Trailing Newline Formatter](format-trailing-newline.md) — Final newlines as `.editorconfig` says
 - 🏠 [Back to README](../README.md)

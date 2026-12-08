@@ -1,22 +1,9 @@
 namespace Atc.AutoFormatter.Tests.Formatters;
 
-public sealed class TrailingNewLineFormatterTests : IDisposable
+public sealed class TrailingNewLineFormatterTests
 {
-    private readonly string tempDir;
-    private readonly TrailingNewLineFormatter sut;
-
-    public TrailingNewLineFormatterTests()
-    {
-        tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        Directory.CreateDirectory(tempDir);
-
-        sut = new TrailingNewLineFormatter(new FormatterOptions());
-    }
-
     [Theory]
     [InlineData(".cs")]
-    [InlineData(".xaml")]
-    [InlineData(".axaml")]
     [InlineData(".csproj")]
     [InlineData(".props")]
     [InlineData(".targets")]
@@ -26,6 +13,9 @@ public sealed class TrailingNewLineFormatterTests : IDisposable
     [InlineData(".json")]
     public void CanProcess_SupportedExtension_ReturnsTrue(string extension)
     {
+        // Arrange
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
+
         // Act
         var result = sut.CanProcess(extension);
 
@@ -34,11 +24,15 @@ public sealed class TrailingNewLineFormatterTests : IDisposable
     }
 
     [Theory]
+    [InlineData(".xaml")]
+    [InlineData(".axaml")]
     [InlineData(".txt")]
     [InlineData(".md")]
-    [InlineData(".dll")]
-    public void CanProcess_UnsupportedExtension_ReturnsFalse(string extension)
+    public void CanProcess_OtherExtension_ReturnsFalse(string extension)
     {
+        // Arrange
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
+
         // Act
         var result = sut.CanProcess(extension);
 
@@ -47,71 +41,115 @@ public sealed class TrailingNewLineFormatterTests : IDisposable
     }
 
     [Fact]
-    public void Process_FileWithTrailingNewLine_RemovesItAndReturnsTrue()
+    public void Process_FinalNewlineFalse_RemovesTheTrailingNewLines()
     {
         // Arrange
-        var filePath = Path.Combine(tempDir, "test.cs");
-        File.WriteAllText(filePath, "class Foo { }\r\n\r\n");
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("Program.cs", "class A\r\n{\r\n}\r\n\r\n");
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
 
         // Act
-        var result = sut.Process(filePath);
+        var result = sut.Process(path, write: true);
 
         // Assert
-        result.Should().BeTrue();
-        var content = File.ReadAllBytes(filePath);
-        content[^1].Should().NotBe((byte)'\n');
-        content[^1].Should().NotBe((byte)'\r');
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        result.Written.Should().BeTrue();
+        workspace.ReadFile("Program.cs").Should().Be("class A\r\n{\r\n}");
     }
 
     [Fact]
-    public void Process_FileWithoutTrailingNewLine_ReturnsFalse()
+    public void Process_FinalNewlineTrue_AddsOneNewLineWithTheLineEndingOfTheFile()
     {
         // Arrange
-        var filePath = Path.Combine(tempDir, "test.cs");
-        File.WriteAllBytes(filePath, "class Foo { }"u8.ToArray());
+        using var workspace = new TestWorkspace("[*]\ninsert_final_newline = true\n");
+        var path = workspace.WriteFile("Program.cs", "class A\r\n{\r\n}");
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
 
         // Act
-        var result = sut.Process(filePath);
+        var result = sut.Process(path, write: true);
 
         // Assert
-        result.Should().BeFalse();
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        workspace.ReadFile("Program.cs").Should().Be("class A\r\n{\r\n}\r\n");
     }
 
     [Fact]
-    public void Process_EmptyFile_ReturnsFalse()
+    public void Process_FinalNewlineNotSet_LeavesTheFileAlone()
     {
         // Arrange
-        var filePath = Path.Combine(tempDir, "empty.cs");
-        File.WriteAllBytes(filePath, []);
+        using var workspace = new TestWorkspace(editorConfigBody: string.Empty);
+        var path = workspace.WriteFile("Program.cs", "class A {}\n\n");
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
 
         // Act
-        var result = sut.Process(filePath);
+        var result = sut.Process(path, write: true);
 
         // Assert
-        result.Should().BeFalse();
+        result.Status.Should().Be(FileFormatStatus.Unchanged);
+        workspace.ReadFile("Program.cs").Should().Be("class A {}\n\n");
     }
 
     [Fact]
-    public void Process_FileWithMultipleTrailingNewLines_RemovesAll()
+    public void Process_EditorConfigDisabled_LeavesTheFileAlone()
     {
         // Arrange
-        var filePath = Path.Combine(tempDir, "test.cs");
-        File.WriteAllText(filePath, "class Foo { }\n\n\n\n");
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("Program.cs", "class A {}\n");
+        var sut = new TrailingNewLineFormatter(new FormatterOptions { UseEditorConfig = false });
 
         // Act
-        var result = sut.Process(filePath);
+        var result = sut.Process(path, write: true);
 
         // Assert
-        result.Should().BeTrue();
-        var content = File.ReadAllText(filePath);
-        content.Should().Be("class Foo { }");
+        result.Status.Should().Be(FileFormatStatus.Unchanged);
+        workspace.ReadFile("Program.cs").Should().Be("class A {}\n");
     }
 
-    public void Dispose()
+    [Fact]
+    public void Process_CheckMode_ReportsTheChangeWithoutWriting()
     {
-        if (Directory.Exists(tempDir))
-        {
-            Directory.Delete(tempDir, recursive: true);
-        }
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("Program.cs", "class A {}\n");
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.Process(path, write: false);
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        result.Written.Should().BeFalse();
+        workspace.ReadFile("Program.cs").Should().Be("class A {}\n");
+    }
+
+    [Fact]
+    public void Process_CleanFile_IsUnchanged()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var path = workspace.WriteFile("Program.cs", "class A {}");
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.Process(path, write: true);
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Unchanged);
+        result.Written.Should().BeFalse();
+    }
+
+    [Fact]
+    public void FormatText_FinalNewlineFalse_ReturnsTheTrimmedText()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        var sut = new TrailingNewLineFormatter(new FormatterOptions());
+
+        // Act
+        var result = sut.FormatText("{ }\n", workspace.PathOf("app.json"));
+
+        // Assert
+        result.Status.Should().Be(FileFormatStatus.Changed);
+        result.FormattedText.Should().Be("{ }");
     }
 }

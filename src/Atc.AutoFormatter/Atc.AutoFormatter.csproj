@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Atc.XamlToolkit.XamlStyler" Version="4.1.0" />
+    <PackageReference Include="Atc.XamlToolkit.XamlStyler" Version="4.1.1" />
   </ItemGroup>
 
 </Project>

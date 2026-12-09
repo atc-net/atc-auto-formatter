@@ -49,7 +49,7 @@ public sealed class FormatCommandSettings : BaseCommandSettings
         if (unknown.Count > 0)
         {
             return ValidationResult.Error(
-                $"Unknown formatter '{string.Join("', '", unknown)}'. The formatters are: {string.Join(", ", FormatterNames.All)}.");
+                $"{ArgumentCommandConstants.LongOnly} must be {string.Join(" or ", FormatterNames.All)}, not '{string.Join("', '", unknown)}'.");
         }
 
         if (StdinPath is not null && Paths is { Length: > 0 })
@@ -59,7 +59,7 @@ public sealed class FormatCommandSettings : BaseCommandSettings
 
         if (ConfigPath is not null && !File.Exists(ConfigPath))
         {
-            return ValidationResult.Error($"The settings file '{ConfigPath}' does not exist.");
+            return ValidationResult.Error($"{ArgumentCommandConstants.LongConfig} '{ConfigPath}' does not exist.");
         }
 
         return base.Validate();

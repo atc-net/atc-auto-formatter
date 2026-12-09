@@ -35,7 +35,7 @@ public sealed class XamlSettingsShowCommand : AsyncCommand<XamlSettingsShowComma
             WriteTable(report);
         }
 
-        return Task.FromResult(report.ConfigFileError is null ? ExitCodes.Success : ExitCodes.Error);
+        return Task.FromResult(report.ConfigFileError is null ? ConsoleExitStatusCodes.Success : ConsoleExitStatusCodes.Failure);
     }
 
     private static void WriteTable(SettingsReport report)

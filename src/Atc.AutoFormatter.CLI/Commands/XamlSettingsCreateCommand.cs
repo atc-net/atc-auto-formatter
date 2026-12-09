@@ -32,14 +32,14 @@ public sealed class XamlSettingsCreateCommand : AsyncCommand<XamlSettingsCreateC
         if (!Directory.Exists(folder))
         {
             Log.FolderNotFound(logger, folder);
-            return ExitCodes.Error;
+            return ConsoleExitStatusCodes.Failure;
         }
 
         var path = Path.Combine(folder, XamlStylerSettingsResolver.ConfigFileName);
         if (File.Exists(path) && !settings.Force)
         {
             Log.SettingsFileExists(logger, path);
-            return ExitCodes.Error;
+            return ConsoleExitStatusCodes.Failure;
         }
 
         var options = CreateOptions(folder, useEditorConfig: !settings.NoEditorConfig, logger);
@@ -50,7 +50,7 @@ public sealed class XamlSettingsCreateCommand : AsyncCommand<XamlSettingsCreateC
             cancellationToken);
 
         Log.SettingsFileCreated(logger, path, options.IndentSize, options.IndentWithTabs == true);
-        return ExitCodes.Success;
+        return ConsoleExitStatusCodes.Success;
     }
 
     private static XamlStylerOptions CreateOptions(

@@ -15,7 +15,7 @@ public static class CommandAppExtensions
                 .WithExample("format", "--stdin", "Views/MainView.xaml");
 
             config.AddCommand<CheckCommand>("check")
-                .WithDescription("Report files that need formatting without changing them. Exit code 1 when a file needs formatting, 2 on an error.")
+                .WithDescription("Report files that need formatting without changing them. Exit code 1 when a file needs formatting or on an error.")
                 .WithExample("check", "--only", "xaml")
                 .WithExample("check", "src", "--json");
 

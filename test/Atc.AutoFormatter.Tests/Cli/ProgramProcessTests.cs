@@ -83,14 +83,14 @@ public sealed class ProgramProcessTests
     }
 
     [Fact]
-    public async Task CheckJson_InvalidXaml_ExitsWithTwoAndReportsTheLine()
+    public async Task CheckJson_InvalidXaml_ExitsWithOneAndReportsTheLine()
     {
         using var workspace = new TestWorkspace();
         workspace.WriteFile("Broken.xaml", XamlSamples.Invalid);
 
         var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--json");
 
-        result.ExitCode.Should().Be(2, result.ToString());
+        result.ExitCode.Should().Be(1, result.ToString());
         using var document = JsonDocument.Parse(result.StandardOutput);
         var file = document.RootElement.GetProperty("results").EnumerateArray().Should().ContainSingle().Subject;
         file.GetProperty("status").GetString().Should().Be("error");
@@ -110,23 +110,23 @@ public sealed class ProgramProcessTests
     }
 
     [Fact]
-    public async Task Format_MissingPath_ExitsWithTwo()
+    public async Task Format_MissingPath_ExitsWithOne()
     {
         using var workspace = new TestWorkspace();
 
         var result = await CliRunner.Run(workspace.Root, standardInput: null, "format", "missing-folder");
 
-        result.ExitCode.Should().Be(2, result.ToString());
+        result.ExitCode.Should().Be(1, result.ToString());
     }
 
     [Fact]
-    public async Task Check_UnknownFormatter_ExitsWithTwo()
+    public async Task Check_UnknownFormatter_ExitsWithOne()
     {
         using var workspace = new TestWorkspace();
 
         var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--only", "css");
 
-        result.ExitCode.Should().Be(2, result.ToString());
+        result.ExitCode.Should().Be(1, result.ToString());
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class ProgramProcessTests
         var unchanged = workspace.ReadFile("Settings.XamlStyler");
         var withForce = await CliRunner.Run(workspace.Root, standardInput: null, "xaml-settings", "create", "--force");
 
-        withoutForce.ExitCode.Should().Be(2, withoutForce.ToString());
+        withoutForce.ExitCode.Should().Be(1, withoutForce.ToString());
         unchanged.Should().Be("{}");
         withForce.ExitCode.Should().Be(0, withForce.ToString());
         workspace.ReadFile("Settings.XamlStyler").Should().Contain("\"IndentSize\"");

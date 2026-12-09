@@ -48,11 +48,10 @@ public static class Program
         var app = CommandAppFactory.CreateWithRootCommand<RootCommand>(serviceCollection);
         app.ConfigureCommands();
 
-        // Spectre returns a negative number for invalid arguments; the documented code for every
-        // error is 2, so a script or an agent can tell "needs formatting" (1) from "failed" (2).
+        // Spectre.Console.Cli returns -1 for invalid arguments, which a shell shows as 255 or 127
         var exitCode = await app.RunAsync(args);
         return exitCode < 0
-            ? ExitCodes.Error
+            ? ConsoleExitStatusCodes.Failure
             : exitCode;
     }
 

@@ -77,16 +77,9 @@ internal static class FormatRunner
     private static int GetExitCode(
         FormatRunResult run,
         bool write)
-    {
-        if (run.ErrorCount > 0)
-        {
-            return ExitCodes.Error;
-        }
-
-        return !write && run.ChangedCount > 0
-            ? ExitCodes.ChangesFound
-            : ExitCodes.Success;
-    }
+        => run.ErrorCount > 0 || (!write && run.ChangedCount > 0)
+            ? ConsoleExitStatusCodes.Failure
+            : ConsoleExitStatusCodes.Success;
 
     private static void WriteHumanReport(
         ILogger logger,

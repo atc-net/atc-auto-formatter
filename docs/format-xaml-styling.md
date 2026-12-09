@@ -299,7 +299,6 @@ extension, the CLI and every developer format alike. 🎛️
 | 🔍 **Settings search** | Extension: up to the solution folder. Console: up to a `.vs` folder | Up to the solution or repository folder |
 | 📝 **Byte order mark** | Console writes one to every file it changes | Kept, unless `charset` in `.editorconfig` says otherwise |
 | 🔚 **Line endings** | Platform default | Kept, unless `end_of_line` says otherwise |
-| ✅ **Check mode exit codes** | `-p` exits 1 for "would change" and for errors | 0 clean · 1 would change · 2 error |
 | 🐛 **Content loss** | Some inputs lose or corrupt content | Fixed, and guarded by the content guard |
 
 ### 🤝 Working alongside the Visual Studio extension
@@ -330,7 +329,7 @@ dotnet tool install -g atc-auto-formatter
 # 🔄 Format all XAML files under the current folder
 atc-auto-formatter format --only xaml
 
-# 🔍 Report files that need formatting; exit code 1 if any, 2 on an error
+# 🔍 Report files that need formatting; exit code 1 if any, or on an error
 atc-auto-formatter check --only xaml
 
 # 📂 A folder, a project or single files

@@ -127,6 +127,21 @@ public sealed class ProgramProcessTests
         var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--only", "css");
 
         result.ExitCode.Should().Be(1, result.ToString());
+        result.StandardOutput.Should().Contain("--only must be xaml or trailing-newline, not 'css'.");
+    }
+
+    [Fact]
+    public async Task Check_MissingConfigFile_NamesTheOption()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+
+        // Act
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check", "--config", "Missing.XamlStyler");
+
+        // Assert
+        result.ExitCode.Should().Be(1, result.ToString());
+        result.StandardOutput.Should().Contain("--config 'Missing.XamlStyler' does not exist.");
     }
 
     [Theory]

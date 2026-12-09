@@ -24,6 +24,6 @@ public sealed class XamlSettingsShowCommandSettings : BaseCommandSettings
 
     public override ValidationResult Validate()
         => ConfigPath is not null && !System.IO.File.Exists(ConfigPath)
-            ? ValidationResult.Error($"The settings file '{ConfigPath}' does not exist.")
+            ? ValidationResult.Error($"{ArgumentCommandConstants.LongConfig} '{ConfigPath}' does not exist.")
             : base.Validate();
 }

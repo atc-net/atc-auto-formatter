@@ -16,6 +16,7 @@ settings and fixes final newlines as `.editorconfig` says. Made for developers, 
     - [format and check](#format-and-check)
     - [xaml-settings](#xaml-settings)
     - [Exit codes](#exit-codes)
+  - [⚙️ Environment Variables](#️-environment-variables)
   - [🤖 For Coding Agents](#-for-coding-agents)
   - [🤝 Working alongside the Visual Studio XAML Styler extension](#-working-alongside-the-visual-studio-xaml-styler-extension)
   - [🔨 Formatters](#-formatters)
@@ -89,6 +90,19 @@ atc-auto-formatter xaml-settings show <FILE> [--json]
 | `1` | `check` found files that need formatting |
 | `2` | An error: invalid XAML, an unreadable file, an invalid `Settings.XamlStyler` or invalid arguments |
 
+## ⚙️ Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `ATC_AUTO_FORMATTER_NO_UPDATE_CHECK=1` | Disable the NuGet update check on startup |
+
+In a terminal, the tool starts with the ATC banner and checks nuget.org for a newer version, for at most 2 seconds.
+When there is one, it shows the `dotnet tool update -g atc-auto-formatter` command.
+
+The banner and the update check are skipped when the output is redirected (a pipe, a CI log, a coding agent) and
+for `--json`, `--stdin` and `--version`, so standard output holds only the result. The update check is also
+suppressed in CI environments (`CI` set to `true` or `1`).
+
 ## 🤖 For Coding Agents
 
 After editing XAML, run:
@@ -113,6 +127,7 @@ atc-auto-formatter format src/MyApp --only xaml --json
 
 - `results` lists only files that changed, failed or have warnings; the counts cover every file.
 - Results are sorted by path, so the output is stable between runs.
+- No banner or update check is written when the output is redirected, so an agent reads only the result.
 - To format text that is not saved yet: `atc-auto-formatter format --stdin Views/MainView.xaml < draft.xaml`.
 
 ## 🤝 Working alongside the Visual Studio XAML Styler extension

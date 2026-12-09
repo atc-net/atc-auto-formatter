@@ -87,8 +87,9 @@ atc-auto-formatter xaml-settings show <FILE> [--json]
 | Code | Meaning |
 |------|---------|
 | `0` | Nothing to do, or everything was formatted |
-| `1` | `check` found files that need formatting |
-| `2` | An error: invalid XAML, an unreadable file, an invalid `Settings.XamlStyler` or invalid arguments |
+| `1` | `check` found files that need formatting, or an error: invalid XAML, an unreadable file, an invalid `Settings.XamlStyler` or invalid arguments |
+
+With `--json`, the `changed` and `errors` counts tell the two apart.
 
 ## ⚙️ Environment Variables
 

@@ -12,8 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Atc" Version="4.3.0" />
-    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.0" />
+    <PackageReference Include="Atc" Version="4.6.0" />
+    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

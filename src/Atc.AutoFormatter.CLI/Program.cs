@@ -48,11 +48,7 @@ public static class Program
         var app = CommandAppFactory.CreateWithRootCommand<RootCommand>(serviceCollection);
         app.ConfigureCommands();
 
-        // Spectre.Console.Cli returns -1 for invalid arguments, which a shell shows as 255 or 127
-        var exitCode = await app.RunAsync(args);
-        return exitCode < 0
-            ? ConsoleExitStatusCodes.Failure
-            : exitCode;
+        return await app.RunAsync(args);
     }
 
     /// <summary>

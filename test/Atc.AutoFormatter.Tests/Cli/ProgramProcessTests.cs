@@ -131,6 +131,22 @@ public sealed class ProgramProcessTests
     }
 
     [Fact]
+    public async Task Format_UnknownOption_ExitsWithOneAndDoesNotWrite()
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
+
+        // Act
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "format", "--dry-run");
+
+        // Assert
+        result.ExitCode.Should().Be(1, result.ToString());
+        result.StandardOutput.Should().Contain("--dry-run");
+        workspace.ReadFile("src/MainWindow.xaml").Should().Be(XamlSamples.Unformatted);
+    }
+
+    [Fact]
     public async Task Check_MissingConfigFile_NamesTheOption()
     {
         // Arrange

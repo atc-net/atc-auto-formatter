@@ -74,8 +74,8 @@ both returning `FileFormatResult`):
 Commands use Spectre.Console (Atc.Console.Spectre):
 - `format [paths]` / `check [paths]` - both run `FormatRunner`; options in `FormatCommandSettings`
 - `xaml-settings create [folder]` / `xaml-settings show <file>`
-- Exit codes (`ConsoleExitStatusCodes` from Atc): 0 clean or formatted, 1 `check` found changes or any error
-  (Spectre's negative code for invalid arguments is mapped to 1 in `Program`)
+- Exit codes (`ConsoleExitStatusCodes` from Atc): 0 clean or formatted, 1 `check` found changes or any error,
+  invalid arguments included (the app from `CommandAppFactory` exits with 1 for those)
 - `--json`: the console logger writes to stdout, so JSON commands must not log; write with `JsonOutput`
 - Console messages are `[LoggerMessage]` methods in `Logging/Log.cs`
 

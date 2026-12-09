@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.1](https://github.com/atc-net/atc-auto-formatter/compare/v0.2.0...v0.2.1) (2026-12-09)
+
+
+### Upgrades
+
+* **deps:** stop shipping SourceLink's System.IO.Hashing with the tool ([f9d2c9a](https://github.com/atc-net/atc-auto-formatter/commit/f9d2c9a992f36d06833cfcad40ac1b2634967bf2))
+* **deps:** update Atc and SourceLink, and move Microsoft.Extensions to 10.0.16 ([351acba](https://github.com/atc-net/atc-auto-formatter/commit/351acbacfe34ddd1c8546acfb4bfdb31aba5e290))
+* **deps:** update Atc.Console.Spectre to the newest version ([68a9b18](https://github.com/atc-net/atc-auto-formatter/commit/68a9b18373c2cabba5e127a11e23dd47d9ff87a0))
+
+
+### Bug fixes
+
+* **cli:** exit with code 1 for every failure, as ConsoleExitStatusCodes says ([3570bdf](https://github.com/atc-net/atc-auto-formatter/commit/3570bdfab77626b8464caf6fea513c8a935d7742))
+* **cli:** name the option in validation errors ([e77fa1e](https://github.com/atc-net/atc-auto-formatter/commit/e77fa1e28b2571f863501b279433e2df7c46c239))
+* **cli:** print the version for -v and --version ([352457e](https://github.com/atc-net/atc-auto-formatter/commit/352457e70168c601d51b27724f0dad0c8267de21))
+* **cli:** refuse options a command does not have ([7b81b3f](https://github.com/atc-net/atc-auto-formatter/commit/7b81b3ff7c3f9ed6a15152f4c80822b5e2dcc3c0))
+
 ## [0.2.0](https://github.com/atc-net/atc-auto-formatter/compare/v0.1.0...v0.2.0) (2026-12-09)
 
 

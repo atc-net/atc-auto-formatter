@@ -13,7 +13,13 @@ public sealed class ProgramTests
     [InlineData("-h")]
     [InlineData("xaml-settings", "show", "Views/MainView.xaml")]
     public void ShouldWriteStartupHeader_Terminal_IsTrue(params string[] args)
-        => Program.ShouldWriteStartupHeader(args, isOutputRedirected: false).Should().BeTrue();
+    {
+        // Act
+        var result = Program.ShouldWriteStartupHeader(args, isOutputRedirected: false);
+
+        // Assert
+        result.Should().BeTrue();
+    }
 
     [Theory]
     [InlineData]
@@ -21,7 +27,13 @@ public sealed class ProgramTests
     [InlineData("check", "src")]
     public void ShouldWriteStartupHeader_RedirectedOutput_IsFalse(
         params string[] args)
-        => Program.ShouldWriteStartupHeader(args, isOutputRedirected: true).Should().BeFalse();
+    {
+        // Act
+        var result = Program.ShouldWriteStartupHeader(args, isOutputRedirected: true);
+
+        // Assert
+        result.Should().BeFalse();
+    }
 
     [Theory]
     [InlineData("check", "--json")]
@@ -32,13 +44,21 @@ public sealed class ProgramTests
     [InlineData("--version")]
     public void ShouldWriteStartupHeader_MachineReadableOutputOrVersion_IsFalse(
         params string[] args)
-        => Program.ShouldWriteStartupHeader(args, isOutputRedirected: false).Should().BeFalse();
+    {
+        // Act
+        var result = Program.ShouldWriteStartupHeader(args, isOutputRedirected: false);
+
+        // Assert
+        result.Should().BeFalse();
+    }
 
     [Fact]
     public void CreateUpdateCheckOptions_UsesThePackageAndItsOptOutVariable()
     {
+        // Act
         var options = Program.CreateUpdateCheckOptions();
 
+        // Assert
         options.PackageId.Should().Be("atc-auto-formatter");
         options.OptOutEnvironmentVariable.Should().Be("ATC_AUTO_FORMATTER_NO_UPDATE_CHECK");
         options.CurrentVersion.Should().NotBeNull();

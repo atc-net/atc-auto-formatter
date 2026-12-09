@@ -129,6 +129,22 @@ public sealed class ProgramProcessTests
         result.ExitCode.Should().Be(1, result.ToString());
     }
 
+    [Theory]
+    [InlineData("-v")]
+    [InlineData("--version")]
+    public async Task Version_WritesOnlyTheVersion(string option)
+    {
+        // Arrange
+        using var workspace = new TestWorkspace();
+
+        // Act
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, option);
+
+        // Assert
+        result.ExitCode.Should().Be(0, result.ToString());
+        result.StandardOutput.Trim().Should().Be(Program.GetDisplayVersion());
+    }
+
     [Fact]
     public async Task XamlSettingsCreate_TakesTheIndentationFromEditorConfig()
     {

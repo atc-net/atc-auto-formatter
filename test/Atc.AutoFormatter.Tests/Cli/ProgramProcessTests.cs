@@ -18,6 +18,18 @@ public sealed class ProgramProcessTests
     }
 
     [Fact]
+    public async Task RedirectedOutput_WritesNoBanner()
+    {
+        using var workspace = new TestWorkspace();
+        workspace.WriteFile("src/MainWindow.xaml", XamlSamples.Unformatted);
+
+        var result = await CliRunner.Run(workspace.Root, standardInput: null, "check");
+
+        result.StandardOutput.Should().NotContain("█").And.NotContain("Docs");
+        result.StandardOutput.Should().NotMatchRegex("[⠀-⣿]");
+    }
+
+    [Fact]
     public async Task Check_UnformattedXaml_ExitsWithOneAndDoesNotWrite()
     {
         using var workspace = new TestWorkspace();

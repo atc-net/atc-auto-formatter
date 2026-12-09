@@ -8,6 +8,9 @@ public static class CommandAppExtensions
 
         app.Configure(config =>
         {
+            config.SetApplicationName(Program.PackageId);
+            config.SetApplicationVersion(Program.GetDisplayVersion());
+
             config.AddCommand<FormatCommand>("format")
                 .WithDescription("Format files: XAML with XAML Styler, and final newlines as .editorconfig says.")
                 .WithExample("format")

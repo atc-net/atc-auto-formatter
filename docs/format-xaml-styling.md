@@ -190,7 +190,7 @@ extension, the CLI and every developer format alike. 🎛️
 | JSON Property | Type | Default | Description |
 |---------------|------|---------|-------------|
 | `CommentPadding` | `int` | `2` | 💬 Number of spaces inserted at the start and end of XML comments |
-| `LineEnding` | `enum` | `Auto` | 🔚 Line ending style: `Auto` (keep the file's own), `LF`, or `CRLF`. Set from `end_of_line` in `.editorconfig`. ⚠️ *Not part of `Settings.XamlStyler`* |
+| `LineEnding` | `enum` | `Preserve` | 🔚 Line ending style: `Preserve` (keep the file's own), `LF`, or `CRLF`. Set from `end_of_line` in `.editorconfig`. ⚠️ *Not part of `Settings.XamlStyler`* |
 | `SuppressProcessing` | `bool` | `false` | 🚫 When `true`, the styler will skip all processing and return the input unchanged |
 
 ---
